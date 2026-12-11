@@ -1,0 +1,782 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Venice Incognito",
+    "version": "1.0.0",
+    "description": "Incognito mode for Venice AI on Pocket Network. Venice sees a Pocket supplier and never the caller. The caller pays Venice from their own wallet by signing a proof locally and sending it in the JSON body. The supplier holds no key and no wallet and stores nothing. Limits: the wallet is a stable pseudonym at Venice; its on-chain funding trail is public; the gateway and the supplier can read requests and responses. Every response is a JSON object. Once Venice has answered, the HTTP status is 200 and Venice's status is in `upstream_status`."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/v1/version": {
+      "get": {
+        "summary": "Service identity.",
+        "responses": {
+          "200": {
+            "description": "Service identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Readiness of this backend (not of Venice), and its clock.",
+        "responses": {
+          "200": {
+            "description": "Readiness of this backend (not of Venice), and its clock.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "server_time": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signin-info": {
+      "post": {
+        "summary": "What to sign.",
+        "description": "Returns the fields of the sign-in message Venice expects, and the rules a proof must meet. Answered locally and always the same.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "post": {
+        "summary": "Venice's model catalog.",
+        "description": "Venice's public `GET /models`. No proof needed. Cached briefly on the supplier.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "description": "A Venice model type such as text, image, embedding, or all. Omit for Venice's default."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat": {
+      "post": {
+        "summary": "Chat completion.",
+        "description": "Forwards `request` to Venice's `POST /chat/completions` with the caller's proof. `request` is Venice's own body, passed through untouched. `stream: true` is refused with a 422: gateways buffer whole responses. Cap `max_completion_tokens`; a long answer from a large model can outlast a relay.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx",
+                  "request"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "Venice's request body for /chat/completions. See https://docs.venice.ai."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/responses": {
+      "post": {
+        "summary": "Responses API.",
+        "description": "Forwards `request` to Venice's `POST /responses` with the caller's proof. `request` is Venice's own body, passed through untouched. `stream: true` is refused with a 422.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx",
+                  "request"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "Venice's request body for /responses. See https://docs.venice.ai."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "summary": "Embeddings.",
+        "description": "Forwards `request` to Venice's `POST /embeddings` with the caller's proof. `request` is Venice's own body, passed through untouched.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx",
+                  "request"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "Venice's request body for /embeddings. See https://docs.venice.ai."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/image/generate": {
+      "post": {
+        "summary": "Generate an image.",
+        "description": "Forwards `request` to Venice's `POST /image/generate` with the caller's proof. `request` is Venice's own body, passed through untouched. `return_binary` is forced off, so images arrive as base64 inside `data.images`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx",
+                  "request"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "Venice's request body for /image/generate. See https://docs.venice.ai."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/balance": {
+      "post": {
+        "summary": "The proof wallet's Venice balance.",
+        "description": "Venice's `GET /x402/balance/{address}` for the wallet named in the proof.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transactions": {
+      "post": {
+        "summary": "The proof wallet's Venice ledger.",
+        "description": "Venice's `GET /x402/transactions/{address}`: top-ups, charges, refunds.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "siwx"
+                ],
+                "properties": {
+                  "siwx": {
+                    "$ref": "#/components/schemas/Proof"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 20
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/topup/terms": {
+      "post": {
+        "summary": "Venice's top-up payment options.",
+        "description": "Venice's `POST /x402/top-up` with no payment. `data.accepts` lists each rail (network, asset, payTo, minimum amount). `upstream_status` is 402 and `ok` is true: the listing is the answer.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. Its status is in upstream_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/topup": {
+      "post": {
+        "summary": "Top up the paying wallet's Venice balance.",
+        "description": "Forwards a signed x402 payment to Venice's `POST /x402/top-up`. Sign it locally with an x402 library from one entry of /v1/topup/terms. The payment names Venice's address and the amount, and Venice credits the paying wallet. If the answer is `upstream_unknown`, read /v1/balance before signing another; the same signed payment cannot be charged twice.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "payment"
+                ],
+                "properties": {
+                  "payment": {
+                    "type": "string",
+                    "description": "The base64 PAYMENT-SIGNATURE value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venice answered. `settlement` holds the decoded settlement (network, payer, transaction) on success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused before anything was sent to Venice. The proof is unspent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Venice could not be reached. Nothing was sent; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Envelope": {
+        "type": "object",
+        "required": [
+          "service",
+          "schema_version",
+          "ok",
+          "upstream_status",
+          "reason",
+          "data"
+        ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "True when Venice answered with success."
+          },
+          "upstream_status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Venice's HTTP status. Null when Venice gave no complete answer."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "bad_request",
+              "proof_rejected",
+              "proof_already_used",
+              "balance_low",
+              "forbidden",
+              "rate_limited",
+              "upstream_failed",
+              "upstream_error",
+              "upstream_unknown"
+            ]
+          },
+          "balance_remaining_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Copied from Venice's response headers when present. Venice sends it on some routes only; use /v1/balance for a figure to rely on."
+          },
+          "rate_limit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "remaining": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "resets_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "venice_request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hint": {
+            "type": "string"
+          },
+          "data": {
+            "description": "Venice's response body, unmodified. Non-JSON bodies arrive as {content_type, text} or {content_type, base64}."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Proof": {
+        "description": "The caller's SIGN-IN-WITH-X wallet proof: the base64 string Venice documents, or the same proof as a JSON object. Single use; sign a new one for every request. POST /v1/signin-info says what to sign.",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      }
+    }
+  }
+}

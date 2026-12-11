@@ -1,0 +1,46 @@
+# venice-incognito backend on a supplier host.
+#
+# One supplier serves every service it is staked for through one HA RelayMiner stack
+# per network. That stack (redis + miner + relayer + Caddy) owns the network below.
+# This file adds only the Venice Incognito backend to that network; each network's
+# relayer reaches it as http://venice-incognito-backend:8080 once relayer-service.yaml
+# is merged into its relayer config (see add-to-relayer.sh). Nothing here is exposed
+# to the internet.
+#
+# No secret is needed and none must ever be added: callers bring their own wallet
+# proof, and the backend holds no Venice key and no wallet. It has no volume because
+# it stores nothing. It needs outbound HTTPS to api.venice.ai only.
+#
+#   docker compose -f docker-compose.yaml up -d --build
+
+services:
+  backend:
+    build: ../backend
+    image: venice-incognito-backend:1.0.0
+    container_name: venice-incognito-backend
+    restart: unless-stopped
+    environment:
+      # How long to wait for Venice, in ms. Keep both below the relayer's request
+      # limit for this service (the "fast" profile) and the gateway's relay limit.
+      VI_UPSTREAM_DEADLINE_MS: "25000"
+      VI_TOPUP_DEADLINE_MS: "25000"
+      # Venice's public model catalog is the only thing cached.
+      VI_MODELS_TTL_MS: "300000"
+      # Chat requests can carry images as base64.
+      VI_MAX_BODY_BYTES: "8388608"
+    # The backend logs one line per request (route, statuses, duration, sizes) and
+    # never a body. Keep the log small anyway.
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    mem_limit: 256m
+    expose:
+      - "8080"
+    networks: [supplier]
+
+networks:
+  supplier:
+    external: true
+    name: pocket-supplier

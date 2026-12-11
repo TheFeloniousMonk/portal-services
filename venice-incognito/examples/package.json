@@ -1,0 +1,12 @@
+{
+  "name": "venice-incognito-example",
+  "version": "1.0.0",
+  "description": "A caller for the Venice Incognito service: signs wallet proofs locally and calls the service.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ethers": "^6.11.0",
+    "x402": "^1.1.0"
+  }
+}
