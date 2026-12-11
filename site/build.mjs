@@ -117,8 +117,13 @@ function renderMarkdown(s, md, folder) {
   return marked.parse(md, { renderer, gfm: true });
 }
 
-// The page supplies its own title.
-const renderReadme = (s) => renderMarkdown(s, s.readme.replace(/^#\s+.+\n/, ""), "");
+// The page supplies its own title, and its own list of guide pages in place of
+// the README's "Guide" section.
+function renderReadme(s) {
+  let md = s.readme.replace(/^#\s+.+\n/, "");
+  if (s.guide.length) md = md.replace(/^## Guide\n[\s\S]*?(?=^## )/m, "");
+  return renderMarkdown(s, md, "");
+}
 
 const firstSentence = (t) => (t.match(/^.*?[.!?](\s|$)/) || [t])[0].trim();
 
