@@ -5,6 +5,8 @@
 //   /<id>/                          docs: the card summary plus the service README
 //   /<id>/openapi/v1/openapi.json   the backend's own openapi.json, byte for byte
 //   /<id>/operators                 supplier docs, from the card's serving block
+//   /<id>/guide/<page>              one page per <id>/guide/NN-<page>.md, when the
+//                                   service has a guide folder
 // plus an index at / and the CNAME that binds the domain.
 //
 // Usage: node build.mjs [outDir]   (default: dist)
@@ -49,7 +51,25 @@ function load(id) {
   const specFile = join(dir, "backend", "openapi.json");
   const config = existsSync(join(dir, "backend", "config.js")) ? read(join(dir, "backend", "config.js")) : "";
   const version = (config.match(/version:\s*"(\d+\.\d+\.\d+)"/) || [])[1];
-  return { id, dir, card, readme, name, spec: existsSync(specFile) ? read(specFile) : null, version };
+  return { id, dir, card, readme, name, spec: existsSync(specFile) ? read(specFile) : null, version, guide: loadGuide(dir) };
+}
+
+// A service's guide is the numbered Markdown files in its guide/ folder:
+// 01-quickstart.md is served at /<id>/guide/quickstart, in filename order.
+function loadGuide(dir) {
+  const g = join(dir, "guide");
+  if (!existsSync(g)) return [];
+  return readdirSync(g)
+    .filter((f) => /^\d+-[a-z0-9-]+\.md$/.test(f))
+    .sort()
+    .map((file) => {
+      const md = read(join(g, file));
+      const h1 = md.match(/^#\s+(.+)$/m);
+      const slug = file.replace(/^\d+-/, "").replace(/\.md$/, "");
+      const rest = md.replace(/^#\s+.+\n/, "");
+      const lede = (rest.match(/^\s*([^\n#|`>-][^\n]*)/) || [])[1] || "";
+      return { file, slug, title: h1 ? h1[1].trim() : slug, md: rest, lede: lede.replace(/[*_`]/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") };
+    });
 }
 
 // Check that each card points where this site will serve, so a renamed folder
@@ -67,21 +87,42 @@ for (const s of services) {
   if (!s.spec) console.warn(`warn: ${s.id} has no backend/openapi.json`);
 }
 
-// README links are relative to the service folder on GitHub. Point them at the
-// repository, and drop links that leave the repository (they would 404).
-function renderReadme(s) {
-  const md = s.readme.replace(/^#\s+.+\n/, ""); // the page supplies its own title
+// Markdown links are relative to their file's folder on GitHub. A link to a
+// guide page goes to that page on this site; any other goes to the repository,
+// and links that leave the repository are dropped (they would 404). Headings
+// get ids, so pages can link to a section.
+function renderMarkdown(s, md, folder) {
   const renderer = new marked.Renderer();
   const link = renderer.link.bind(renderer);
   renderer.link = function (tok) {
     const href = tok.href || "";
     if (/^(https?:|mailto:|#)/.test(href)) return link(tok);
-    const resolved = posix.normalize(posix.join(s.id, href));
+    const [path, hash] = href.split("#");
+    const resolved = posix.normalize(posix.join(s.id, folder, path));
     if (resolved.startsWith("..")) return this.parser.parseInline(tok.tokens);
+    const page = s.guide.find((g) => resolved === `${s.id}/guide/${g.file}`);
+    if (page) return link({ ...tok, href: `/${s.id}/guide/${page.slug}${hash ? "#" + hash : ""}` });
+    if (resolved === `${s.id}/README.md`) return link({ ...tok, href: `/${s.id}/${hash ? "#" + hash : ""}` });
     const kind = href.endsWith("/") ? "tree" : "blob";
     return link({ ...tok, href: `${REPO}/${kind}/main/${resolved.replace(/\/$/, "")}` });
   };
+  const seen = new Map();
+  renderer.heading = function (tok) {
+    // The same ids GitHub gives a heading, so one link works in both places.
+    const base = tok.text.toLowerCase().replace(/[`*_]/g, "").replace(/[^a-z0-9 _-]/g, "").trim().replace(/ /g, "-");
+    const n = seen.get(base) || 0;
+    seen.set(base, n + 1);
+    return `<h${tok.depth} id="${base}${n ? "-" + n : ""}">${this.parser.parseInline(tok.tokens)}</h${tok.depth}>\n`;
+  };
   return marked.parse(md, { renderer, gfm: true });
+}
+
+// The page supplies its own title, and its own list of guide pages in place of
+// the README's "Guide" section.
+function renderReadme(s) {
+  let md = s.readme.replace(/^#\s+.+\n/, "");
+  if (s.guide.length) md = md.replace(/^## Guide\n[\s\S]*?(?=^## )/m, "");
+  return renderMarkdown(s, md, "");
 }
 
 const firstSentence = (t) => (t.match(/^.*?[.!?](\s|$)/) || [t])[0].trim();
@@ -123,6 +164,14 @@ dt{color:var(--muted)}dd{margin:0}
 .card{border:1px solid var(--line);border-radius:8px;padding:16px;margin:0 0 16px}
 .card h2{border:0;margin:0 0 4px;padding:0}
 hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+blockquote{margin:12px 0;padding:2px 14px;border-left:3px solid var(--line);color:var(--muted)}
+.guide{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0 0 24px}
+.guide h2{border:0;margin:0 0 6px;padding:0;font-size:17px}
+.guide ol{margin:0;padding-left:22px}
+.guide li{margin:3px 0}
+.guide span{color:var(--muted)}
+.pager{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:40px}
+.crumbs{font-size:14px;color:var(--muted);margin:0 0 6px}
 footer{color:var(--muted);font-size:13px;margin-top:48px;border-top:1px solid var(--line);padding-top:16px}
 @media (max-width:560px){dl{grid-template-columns:1fr}dt{margin-top:6px}}
 </style>
@@ -141,10 +190,11 @@ ${body}
 function links(s, current) {
   const items = [
     ["docs", `/${s.id}/`, "Docs"],
+    ["guide", `/${s.id}/guide/`, "Guide"],
     ["spec", `/${s.id}/openapi/v1/openapi.json`, "OpenAPI"],
     ["ops", `/${s.id}/operators`, "Operators"],
     ["src", `${REPO}/tree/main/${s.id}`, "Source"],
-  ].filter(([k]) => k !== current && (k !== "spec" || s.spec));
+  ].filter(([k]) => k !== current && (k !== "spec" || s.spec) && (k !== "guide" || s.guide.length));
   return `<p class="links">${items.map(([, h, t]) => `<a href="${h}">${t}</a>`).join("")}</p>`;
 }
 
@@ -153,8 +203,36 @@ function docsPage(s) {
   const body = `<h1>${esc(s.name)}</h1>
 <p class="lede">Service ID <code>${esc(s.id)}</code> · ${esc(c.rpc_types.map((r) => r.type).join(", "))} · results ${esc(c.results)} · ${esc(c.access)}</p>
 ${links(s, "docs")}
+${guideList(s, "Guide")}
 ${renderReadme(s)}`;
   return page({ title: `${s.name} (${s.id})`, description: firstSentence(c.description), path: `/${s.id}/`, body });
+}
+
+// The list of a service's guide pages, shown on its docs page and guide index.
+function guideList(s, heading, current) {
+  if (!s.guide.length) return "";
+  const items = s.guide.map((g) => `<li>${g === current ? `<strong>${esc(g.title)}</strong>` : `<a href="/${s.id}/guide/${g.slug}">${esc(g.title)}</a>`}${g.lede ? ` <span>${esc(firstSentence(g.lede))}</span>` : ""}</li>`);
+  return `<div class="guide">${heading ? `<h2>${esc(heading)}</h2>` : ""}<ol>${items.join("")}</ol></div>`;
+}
+
+function guideIndexPage(s) {
+  const body = `<p class="crumbs"><a href="/${s.id}/">${esc(s.name)}</a></p>
+<h1>${esc(s.name)}: guide</h1>
+<p class="lede">How to use <code>${esc(s.id)}</code>, start to finish.</p>
+${links(s, "guide")}
+${guideList(s, "")}`;
+  return page({ title: `${s.name} (${s.id}): guide`, description: `How to use the ${s.id} service on Pocket Network.`, path: `/${s.id}/guide/`, body });
+}
+
+function guidePage(s, g) {
+  const i = s.guide.indexOf(g);
+  const prev = s.guide[i - 1];
+  const next = s.guide[i + 1];
+  const body = `<p class="crumbs"><a href="/${s.id}/">${esc(s.name)}</a> · <a href="/${s.id}/guide/">Guide</a> · ${i + 1} of ${s.guide.length}</p>
+<h1>${esc(g.title)}</h1>
+${renderMarkdown(s, g.md, "guide")}
+<p class="pager"><span>${prev ? `← <a href="/${s.id}/guide/${prev.slug}">${esc(prev.title)}</a>` : ""}</span><span>${next ? `<a href="/${s.id}/guide/${next.slug}">${esc(next.title)}</a> →` : ""}</span></p>`;
+  return page({ title: `${g.title} · ${s.name}`, description: firstSentence(g.lede) || `${s.name} guide.`, path: `/${s.id}/guide/${g.slug}`, body });
 }
 
 function operatorsPage(s) {
@@ -213,5 +291,7 @@ for (const s of services) {
   // GitHub Pages serves /<id>/operators from operators.html.
   write(`${s.id}/operators.html`, operatorsPage(s));
   if (s.spec) write(`${s.id}/openapi/v1/openapi.json`, s.spec);
+  if (s.guide.length) write(`${s.id}/guide/index.html`, guideIndexPage(s));
+  for (const g of s.guide) write(`${s.id}/guide/${g.slug}.html`, guidePage(s, g));
 }
 console.log(`built ${services.length} services into ${out}: ${services.map((s) => s.id).join(", ")}`);
