@@ -15,7 +15,7 @@
 services:
   backend:
     build: ../backend
-    image: infinifi-backend:1.0.1
+    image: infinifi-backend:1.0.2
     container_name: infinifi-backend
     restart: unless-stopped
     environment:
