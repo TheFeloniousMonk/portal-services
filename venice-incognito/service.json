@@ -1,7 +1,30 @@
 {
- "service_id": "venice-incognito",
- "name": "Venice Incognito",
- "compute_units_per_relay": 50000,
- "card": "card.json",
- "networks": {}
+  "service_id": "venice-incognito",
+  "name": "Venice Incognito",
+  "compute_units_per_relay": 500000,
+  "card": "card.json",
+  "networks": {
+    "beta": {
+      "register_tx": "CFDDAF86D036024D90FD89779D843B1BB306AC0407AAF04C4BD1F515DEE455B2",
+      "app_stake_tx": "3D23F003566EFD0CF8315F353F912F44C39A7FB1A4490BC9309FAF9D1033C5E5",
+      "app_wallet": "app-venice-incognito",
+      "app_address": "pokt1lm4satnw7a7czwhtjka0t397657qw3z92dve42",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier",
+      "deployed_at": "2026-12-11T19:52:09.652Z",
+      "supplier_stake_tx": "9343D30938F6BB32FF9C2B728AC57B79428BA2456D5DF209826D770135B85A5F",
+      "supplier_operator": "pokt1v8v0pejdgejkqvaynluhxnp2w7rpdergd26tuk",
+      "supplier_url": "https://services-beta.agentdata.network"
+    },
+    "main": {
+      "register_tx": "FF9E1F7848315B22C371BB0A05567F8D4054BF3764F9A64A8916E226194237B5",
+      "last_update_tx": "1383B3E97E73C1FAB4631F91F96767EB0E077BA00B219093AFCD0D11052981CD",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier-main",
+      "deployed_at": "2026-12-11T21:09:52.498Z",
+      "supplier_stake_tx": "3E3587D783BB808F98F05B51B33CF345CA254D82266828CD6EF6B96C05A34A76",
+      "supplier_operator": "pokt1yk3wrlmj64dzsqcrrmgq3uazk9sm56kpvygsed",
+      "supplier_url": "https://services.agentdata.network"
+    }
+  }
 }

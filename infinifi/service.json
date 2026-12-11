@@ -3,5 +3,29 @@
   "name": "infiniFi Data",
   "compute_units_per_relay": 50000,
   "card": "card.json",
-  "networks": {}
+  "networks": {
+    "beta": {
+      "register_tx": "3DECBC54B6D675ADF88B10915351D473DE41FA267BCF98E36F6E9E8F5C81803A",
+      "last_update_tx": "630A5B0D19B579CD772574BB95C9925AB7F8653C5907F6E136FA535566740C3B",
+      "app_stake_tx": "F11E323D97AFA2DF87AC3B3C4688EEFB4DC8CEB5027289562AFC04BD5A3635B2",
+      "app_wallet": "app-infinifi",
+      "app_address": "pokt1jrwd44h3033sfu094r75fayfgn4gkzrwu89xqk",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier",
+      "deployed_at": "2026-10-15T21:09:04.968Z",
+      "supplier_stake_tx": "9343D30938F6BB32FF9C2B728AC57B79428BA2456D5DF209826D770135B85A5F",
+      "supplier_operator": "pokt1v8v0pejdgejkqvaynluhxnp2w7rpdergd26tuk",
+      "supplier_url": "https://services-beta.agentdata.network"
+    },
+    "main": {
+      "register_tx": "3FF6C15940F0B8C635DF9A24A683C88956138BC76A7AAF49DFFFCD0C227D8617",
+      "last_update_tx": "328D9F9C66158996952E2399CB4629F651AED9A2E568652E839292D8D0B3CCF3",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier-main",
+      "deployed_at": "2026-10-15T21:39:29.959Z",
+      "supplier_stake_tx": "3E3587D783BB808F98F05B51B33CF345CA254D82266828CD6EF6B96C05A34A76",
+      "supplier_operator": "pokt1yk3wrlmj64dzsqcrrmgq3uazk9sm56kpvygsed",
+      "supplier_url": "https://services.agentdata.network"
+    }
+  }
 }
