@@ -17,7 +17,7 @@
       "kind": "openapi",
       "api": "venice-incognito-api",
       "url": "https://agentdata.network/venice-incognito/openapi/v1/openapi.json",
-      "sha256": "8fed37a4bb938485c1ca4174febee6e18b90dc3b132de0d624068f7c93709ed8",
+      "sha256": "d0b3f9e7386b237eb8a585cb6e75b4692e678a7fba387ae6480a5b7317a168cb",
       "notes": "The same document is served by the backend at GET /v1/openapi.json."
     }
   ],
