@@ -3,5 +3,31 @@
   "name": "PumpCheck",
   "compute_units_per_relay": 100000,
   "card": "card.json",
-  "networks": {}
+  "networks": {
+    "beta": {
+      "register_tx": "8CF73D50EE02D8F9CC24067BFFAF1FC029F8786C0C96714B49852220B29C311D",
+      "last_update_tx": "EFB16E36D97A76B032B2FB7E8D648CF122C7BAA8DBF960A00FFC6674C9EAC6B2",
+      "app_stake_tx": "EF54DCBEA5A4D1572184E3BECC865EC50186B25E23B9BCA6A5A07EA7C0AB8464",
+      "app_wallet": "app-pump-check",
+      "app_address": "pokt16v9fxqyckqtalujn8pym4ass7c4rpqanj2x83z",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier",
+      "deployed_at": "2026-10-17T11:04:22.488Z",
+      "deploy_routes": "/pump-check-peer",
+      "supplier_stake_tx": "9343D30938F6BB32FF9C2B728AC57B79428BA2456D5DF209826D770135B85A5F",
+      "supplier_operator": "pokt1v8v0pejdgejkqvaynluhxnp2w7rpdergd26tuk",
+      "supplier_url": "https://services-beta.agentdata.network"
+    },
+    "main": {
+      "register_tx": "7C5331DB2C2222125D0375D188AC0E048E983504F40A7C842F853BCFA395ABA6",
+      "last_update_tx": "3DDB41381D7C9878145186F2604D950FE133A436B3D66A62B850975586086303",
+      "deploy_host": "cherry",
+      "deploy_path": "/opt/pocket/supplier-main",
+      "deployed_at": "2026-10-17T11:04:30.892Z",
+      "deploy_routes": "/pump-check-peer",
+      "supplier_stake_tx": "3E3587D783BB808F98F05B51B33CF345CA254D82266828CD6EF6B96C05A34A76",
+      "supplier_operator": "pokt1yk3wrlmj64dzsqcrrmgq3uazk9sm56kpvygsed",
+      "supplier_url": "https://services.agentdata.network"
+    }
+  }
 }
