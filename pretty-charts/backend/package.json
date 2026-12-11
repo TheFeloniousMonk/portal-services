@@ -1,13 +1,13 @@
 {
   "name": "pretty-charts",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Pretty Charts: a Vega-Lite chart renderer served as a REST service on Pocket Network. Returns static SVG with native hover tooltips inside a JSON envelope.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "main": "server.js",
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   },
   "scripts": {
     "start": "node server.js",

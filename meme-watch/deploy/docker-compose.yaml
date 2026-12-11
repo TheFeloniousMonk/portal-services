@@ -14,7 +14,7 @@
 services:
   backend:
     build: ../backend
-    image: meme-watch-backend:1.0.3
+    image: meme-watch-backend:1.0.4
     container_name: meme-watch-backend
     restart: unless-stopped
     environment:

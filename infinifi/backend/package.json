@@ -1,13 +1,13 @@
 {
   "name": "infinifi",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "infiniFi protocol data for agents, served as a REST service on Pocket Network: a read-only pass-through to the infiniFi protocol API covering yields, farms, redemptions, allocation votes, partner opportunities, and per-wallet positions, profit, history, and points.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "main": "server.js",
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   },
   "scripts": {
     "start": "node server.js",
