@@ -1,0 +1,76 @@
+{
+  "schema": "pocket-service-card/v1",
+  "description": "Venice Incognito: incognito mode for Venice AI (venice.ai). Chat, responses, embeddings, and images on Venice's models, through Pocket, so Venice sees a Pocket supplier and never the caller. The supplier holds no key or wallet and stores nothing. The caller pays Venice from their own Base or Solana wallet: top up a prepaid USDC balance through /v1/topup, then sign a fresh Sign-In-With-X proof for every request and send it in the JSON body as \"siwx\" beside Venice's own request body as \"request\". POST with a JSON body: /v1/chat, /v1/responses, /v1/embeddings, /v1/image/generate, /v1/models, /v1/balance, /v1/transactions, /v1/topup/terms, /v1/topup, /v1/signin-info. After Venice answers, HTTP status is 200 and Venice's status is in upstream_status. Limits: the wallet is a stable pseudonym at Venice; its funding trail is public; the gateway and supplier can read requests and answers; a proof lets its carrier make one request against the wallet's balance, so use a dedicated wallet with a small balance. No streaming. Venice charges model cost separately from the relay. Not affiliated with Venice.",
+  "rpc_types": [
+    {
+      "type": "REST",
+      "intent": "expected",
+      "backend_hint": "venice-incognito container on :8080; mount at /",
+      "notes": "POST /v1/<endpoint> with a JSON body, plus GET /v1/version, /v1/health, /healthz, /v1/openapi.json. Every response is a JSON object; errors carry an 'error' field and a 4xx or 503 status."
+    }
+  ],
+  "apis": [
+    "venice-incognito-api"
+  ],
+  "specs": [
+    {
+      "kind": "openapi",
+      "api": "venice-incognito-api",
+      "url": "https://agentdata.network/venice-incognito/openapi/v1/openapi.json",
+      "sha256": "8fed37a4bb938485c1ca4174febee6e18b90dc3b132de0d624068f7c93709ed8",
+      "notes": "The same document is served by the backend at GET /v1/openapi.json."
+    }
+  ],
+  "access": "public",
+  "results": "variable",
+  "serving": {
+    "backend": "The venice-incognito container (Node 24, no third-party dependencies; github.com/TheFeloniousMonk/portal-services, venice-incognito/backend) behind the HA RelayMiner. A stateless pass-through: one HTTPS request to api.venice.ai per relay, carrying the caller's own credential. No key, no secret, no volume. Must not log bodies and must not forward Pocket headers. Needs outbound HTTPS to api.venice.ai only. Tunable with VI_* environment variables.",
+    "implementations": [
+      "venice-incognito >= 1.0"
+    ],
+    "docs": "https://agentdata.network/venice-incognito/operators",
+    "min_ram_gb": 1,
+    "healthcheck": [
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/version",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.service",
+          "matches": "^venice-incognito$"
+        },
+        "notes": "Identity probe."
+      },
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/healthz",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.status",
+          "matches": "^ok$"
+        },
+        "notes": "Readiness of the backend itself, not Venice."
+      },
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/signin-info",
+          "method": "POST",
+          "body": {}
+        },
+        "expect": {
+          "json_path": "$.sign.domain",
+          "matches": "^api\\.venice\\.ai$"
+        },
+        "notes": "Functional probe: answered locally, identical on every supplier, no wallet and no call to Venice."
+      }
+    ],
+    "notes": "Calls to Venice take 1 to 15 s for capped requests and are cut off at VI_UPSTREAM_DEADLINE_MS (25 s by default), which must stay below the relayer's request limit and the gateway's relay_timeout. A proof is single use, so a retried relay returns reason proof_already_used. SAGE: type generic, relay_timeout 30s."
+  },
+  "docs": "https://agentdata.network/venice-incognito/",
+  "updated": "2026-12-11"
+}
