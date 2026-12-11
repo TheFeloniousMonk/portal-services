@@ -6,6 +6,20 @@ Service ID: `venice-incognito` · `rpc_type: REST` · `compute_units_per_relay: 
 
 Not affiliated with Venice.
 
+## Guide
+
+The step-by-step guide, published at [agentdata.network/venice-incognito/guide/](https://agentdata.network/venice-incognito/guide/):
+
+1. [Quickstart](guide/01-quickstart.md): a wallet, a balance, a proof, a first answer
+2. [Reaching the service](guide/02-reaching-the-service.md): gateways, the portal, and the two payments
+3. [Signing proofs](guide/03-signing-proofs.md): the exact text to sign on Base and Solana
+4. [Topping up](guide/04-topping-up.md): adding USDC to the Venice balance through the service
+5. [Routes](guide/05-routes.md): every route, with requests and responses
+6. [Errors and retries](guide/06-errors-and-retries.md): every outcome and what to do next
+7. [Privacy](guide/07-privacy.md): what is hidden, from whom, and what is not
+
+The rest of this page is the short reference.
+
 ## What the promise covers
 
 **Venice does not learn who the caller is.** It is not "nobody knows".
@@ -102,13 +116,13 @@ Every response is a JSON object.
 | `upstream_failed` | 5xx | Venice failed; sign a new proof and try again |
 | `upstream_unknown` | nothing in time | The proof may be spent and the call may have been charged. Read `/v1/transactions` (or `/v1/balance` after a top-up) before repeating |
 
-`balance_remaining_usd` and `rate_limit` are copied from Venice's response headers and are `null` when Venice sends none. Venice sends a balance on image and responses replies but not on chat; `/v1/balance` is the figure to rely on.
+`balance_remaining_usd` and `rate_limit` are copied from Venice's response headers and are `null` when Venice sends none. Venice sends a balance on image, embeddings and responses replies but not on chat; `/v1/balance` is the figure to rely on.
 
 Requests refused before Venice is contacted return a 4xx with `{"error": {"code", "message"}}`, and the proof is unspent: `missing_proof`, `proof_malformed`, `proof_wrong_domain`, `proof_expired`, `proof_from_the_future`, `missing_request`, `stream_not_supported`, `missing_payment`, `invalid_json`, `body_too_large`. A 503 `upstream_unreachable` means Venice was never reached and the same request can be sent again.
 
 ## Caller example
 
-[`examples/call.mjs`](examples/call.mjs) signs with a Base wallet on your machine and talks only to the service.
+[`examples/call.mjs`](examples/call.mjs) signs with a Base wallet on your machine and talks only to the service. Shorter programs: [`quickstart.mjs`](examples/quickstart.mjs) and [`quickstart.py`](examples/quickstart.py) for Base, [`solana.mjs`](examples/solana.mjs) for a Solana wallet.
 
 ```bash
 cd examples && npm install

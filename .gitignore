@@ -20,6 +20,8 @@ deploy/.env
 *.md
 !README.md
 !CLAUDE.md
+# A service's published guide (<service>/guide/NN-page.md) is tracked too.
+!/*/guide/*.md
 
 # Built docs site (site/build.mjs); CI publishes it
 site/dist/

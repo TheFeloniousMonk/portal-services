@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "*/README.md"
+      - "*/guide/**"
       - "*/card.json"
       - "*/backend/openapi.json"
       - "*/backend/config.js"
