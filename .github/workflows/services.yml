@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [infinifi, meme-watch, pretty-charts, pump-check, taint-check]
+        service: [infinifi, meme-watch, pretty-charts, pump-check, taint-check, venice-incognito]
     runs-on: ubuntu-latest
     permissions:
       contents: read
