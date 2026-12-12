@@ -70,6 +70,7 @@ Plus `GET /` (RelayMiner ping), `GET /healthz`, `GET /v1/health`, `GET /v1/versi
 
 - **No streaming.** `"stream": true` is refused with a 422, because gateways buffer whole responses.
 - **Cap long answers.** A relay has a time limit. Set `max_completion_tokens`; a 700-token answer from a large model took 11 to 15 seconds when measured, and an uncapped one can outlast the relay.
+- **Images up to 2K.** A 2K PNG measured 8.6 MB and 18 seconds through the Pocket Agentic Portal, which allows this service 16 MiB responses and 32 seconds. 4K is not supported: it does not fit, and it fails after Venice has charged. The [routes page](guide/05-routes.md#image-size-up-to-2k) has the request for each kind of model.
 
 Video and voice changer are not offered: Venice requires an account API key for them.
 

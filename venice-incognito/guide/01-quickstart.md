@@ -98,8 +98,9 @@ node call.mjs image z-image-turbo "a lighthouse at dusk" out.webp
 node call.mjs transactions
 ```
 
-## Three rules to remember
+## Four rules to remember
 
 1. **A proof works once.** Sign a new one for every request, and after any reply that has an `upstream_status`, a refusal included.
 2. **Check `ok`, not the HTTP status.** Once Venice has answered, the HTTP status is 200 even when Venice refused. [Errors and retries](06-errors-and-retries.md) has every case.
 3. **Cap the answer length.** A relay has a time limit of about 25 seconds. Set `max_completion_tokens`, and there is no streaming.
+4. **Keep images to 2K.** Larger ones do not fit in a response and fail after Venice has charged for them. See [image size](05-routes.md#image-size-up-to-2k).
