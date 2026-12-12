@@ -43,6 +43,8 @@ The portal at `agent.pocket.network` sells access to Pocket services per request
 
 So through the portal, Venice's response is at `data.data`, and the field to check is `data.ok`.
 
+The portal gives this service more room than its defaults: requests up to 8 MiB, responses up to 16 MiB, and 32 seconds for the answer. That covers a 2K image, which measured 8.6 MB and 18 seconds. It does not cover 4K; see [image size](05-routes.md#image-size-up-to-2k).
+
 Two payments are in play, and they are easy to confuse:
 
 | | Paid to | For | How |

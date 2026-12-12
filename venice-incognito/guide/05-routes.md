@@ -193,6 +193,24 @@ The answer text is in the `output` item whose `type` is `message`.
 - Measured times: 4 s for `z-image-turbo`, 10 s for `flux-2-pro`.
 - Venice's `safe_mode` and other image parameters pass through; see Venice's reference for what each model accepts.
 
+### Image size: up to 2K
+
+2K is the largest size this service supports. How you ask for a size depends on the model:
+
+- **Exact-canvas models** such as `z-image-turbo` take `width` and `height`, at most 1280 each. Venice refuses a larger canvas with a 400.
+- **Resolution-tier models** take `resolution` (`"1K"` or `"2K"`) and `aspect_ratio` instead. `/v1/models` with `type: "image"` lists which models offer which tiers, with Venice's price for each.
+
+```json
+{
+  "siwx": "...",
+  "request": { "model": "grok-imagine-image", "prompt": "a lighthouse at dusk", "resolution": "2K", "aspect_ratio": "1:1", "format": "png" }
+}
+```
+
+Measured through the Pocket Agentic Portal: a 2K PNG was 8.6 MB as base64 and took 18 seconds, 14 of them at Venice. Allow for that when you set your own client timeout.
+
+**4K is not supported.** A 4K PNG is larger than the response the path carries, and it fails after Venice has made and charged for the image. Models that offer a `4K` tier will accept the request, so the limit is yours to keep: ask for `2K` at most. If you need a smaller answer, `webp` or `jpeg` is several times smaller than `png` at the same size.
+
 ## POST /v1/models
 
 Venice's model catalogue. No proof, no charge.
@@ -290,6 +308,8 @@ What to sign and the rules a proof must meet, answered by the service itself. No
 | Limit | Value |
 |---|---|
 | Request body | 8 MiB |
+| Response body | 16 MiB through the Pocket Agentic Portal; other gateways set their own |
+| Image size | 2K. 4K is not supported |
 | Wait for Venice | About 25 s, then `upstream_unknown` |
 | Proof age | 5 minutes |
 | Streaming | Not available |
