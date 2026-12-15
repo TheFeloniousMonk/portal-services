@@ -20,6 +20,23 @@
       "default": "free"
     },
     {
+      "env": "PUMP_MONTHLY_CREDITS",
+      "label": "DexPaprika credit budget (30 days)",
+      "help": "The most credits this node spends in any 30 days. Leave empty for 95,000 with a key or 9,500 without. If several of your nodes share one key, split the key's allowance between them: two nodes on a free key take 47,500 each.",
+      "type": "number",
+      "min": 1000,
+      "max": 5000000
+    },
+    {
+      "env": "PUMP_INGEST_INTERVAL_MS",
+      "label": "Ingest interval (milliseconds)",
+      "help": "How often the node reads the newest pools. Each read costs about 4 credits, so 120000 (2 minutes) spends about 90,000 credits in 30 days. Double it when you halve the credit budget.",
+      "type": "number",
+      "min": 60000,
+      "max": 3600000,
+      "default": 120000
+    },
+    {
       "env": "PUMP_BLOCKSCOUT_API_KEY",
       "label": "Blockscout PRO API key",
       "help": "Your own free key from dev.blockscout.com (PRO API). It adds holder concentration on Robinhood Chain; without it that check reads not_available. Base holders and every deployer come from chain data and need no key.",
