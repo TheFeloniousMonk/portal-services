@@ -7,6 +7,12 @@
 //
 // List endpoints cost one credit per request whatever the row count, so ingest
 // reads pages, never per-token details.
+//
+// The allowance belongs to the key, not to this process. DexPaprika reports the
+// key's own count on every answer (x-credits-limit, x-credits-remaining), so
+// spending this ledger did not make (another node on the same key, or a ledger
+// that started empty) is taken out of this node's budget. Two nodes that each
+// budgeted a whole free key emptied it in 18 days in 2026-12.
 
 import { config, PRO_HOST, PUBLIC_HOST } from "./config.js";
 
@@ -28,6 +34,14 @@ export const NOTE = Object.freeze({
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOUR = 3600000;
+// Part of the key's allowance left unspent, for calls the two counts disagree on.
+const UPSTREAM_MARGIN = 0.05;
+// How long the key's last reported count is believed. A node that has stopped
+// calling learns nothing new, so past this it budgets from its own ledger
+// again and the next answer corrects it.
+const UPSTREAM_TTL = 6 * HOUR;
+// Other spending below this share of the allowance is counting noise.
+const SHARED_KEY_SHARE = 0.02;
 
 export class DexPaprika {
   constructor(store, options = {}) {
@@ -42,6 +56,7 @@ export class DexPaprika {
     this.queue = Promise.resolve();
     this.plan = "unknown";
     this.pausedUntil = 0;
+    this.upstream = null; // { limit, remaining, others, at } from the last answer that carried the count
     this.authProblem = null;
     this.fallbackSpent = { hour: -1, n: 0 };
     this.logged = new Set();
@@ -54,8 +69,42 @@ export class DexPaprika {
     console.error(JSON.stringify(payload));
   }
 
+  // The key's count as last reported, while it is still believed.
+  upstreamNow(now = Date.now()) {
+    return this.upstream && now - this.upstream.at < UPSTREAM_TTL ? this.upstream : null;
+  }
+
+  // What this node may spend in 30 days: its configured ceiling, less whatever
+  // else is spending on the same key.
+  budget(now = Date.now()) {
+    const u = this.upstreamNow(now);
+    if (!u) return this.limit;
+    return Math.min(this.limit, Math.max(0, Math.floor(u.limit * (1 - UPSTREAM_MARGIN)) - u.others));
+  }
+
   get remaining() {
-    return Math.max(0, this.limit - this.store.creditsSpent());
+    return Math.max(0, this.budget() - this.store.creditsSpent());
+  }
+
+  // Reads the key's own count off an answer. A cached answer carries none and
+  // leaves the last reading in place.
+  #observe(res) {
+    const l = res.headers.get("x-credits-limit");
+    const r = res.headers.get("x-credits-remaining");
+    if (l === null || r === null || l === "" || r === "") return;
+    const limit = Number(l);
+    const remaining = Number(r);
+    if (!(limit > 0) || !Number.isFinite(remaining)) return;
+    const used = Math.max(0, limit - Math.max(0, remaining));
+    const others = Math.max(0, used - this.store.creditsSpent());
+    this.upstream = { limit, remaining: Math.max(0, remaining), others, at: Date.now() };
+    if (others > limit * SHARED_KEY_SHARE) {
+      this.logOnce("shared_key", {
+        msg: "the DexPaprika key has spending this node did not make; its budget is reduced by that amount",
+        other_spend_30d: others,
+        key_limit_30d: limit,
+      });
+    }
   }
 
   // On-demand lookups for tokens not in the store draw on a small hourly cap so
@@ -104,6 +153,7 @@ export class DexPaprika {
     }
     const plan = res.headers.get("x-api-plan");
     if (plan) this.plan = plan;
+    this.#observe(res);
 
     if (res.status === 429) {
       this.pausedUntil = Date.now() + (Number(res.headers.get("retry-after")) || 30) * 1000;
@@ -158,13 +208,28 @@ export class DexPaprika {
     return this.#fail(NOTE.AUTH_REJECTED);
   }
 
+  // The key's own count, and what of it this node did not spend.
+  #keyStatus() {
+    const u = this.upstreamNow();
+    if (!u) return null;
+    return {
+      credits_limit_30d: u.limit,
+      credits_remaining_30d: u.remaining,
+      other_spend_30d: u.others,
+      shared: u.others > u.limit * SHARED_KEY_SHARE,
+      seen_at: new Date(u.at).toISOString(),
+    };
+  }
+
   status() {
     return {
       plan_configured: config.plan,
       plan_reported: this.plan,
       credits_used_30d: this.store.creditsSpent(),
       credits_limit_30d: this.limit,
+      credits_budget_30d: this.budget(),
       credits_remaining_30d: this.remaining,
+      key: this.#keyStatus(),
       fallback_credits_per_hour: this.fallbackPerHour,
       paused: Date.now() < this.pausedUntil,
       auth_problem: this.authProblem,

@@ -6,7 +6,10 @@
 // volume-ranked token page every 6 ticks, rotating across chains):
 //   pools   4 x 21,600 ticks = 86,400 per 30 days
 //   tokens  21,600 / 6      =  3,600 per 30 days
-// The ledger stops all spending at PUMP_MONTHLY_CREDITS whatever happens.
+// The ledger stops all spending at the node's budget whatever happens: that is
+// PUMP_MONTHLY_CREDITS, less any other spending on the same key. When the
+// budget cannot pay for the configured interval, the interval stretches to
+// fit, so a smaller budget means slower ingest instead of days with none.
 //
 // Pons launches on Robinhood Chain are read from the factory's TokenLaunched
 // logs, which costs no credits and catches tokens still on their curve (a
@@ -18,6 +21,8 @@ import { TOPIC } from "./evm.js";
 import { wordToAddress } from "./abi.js";
 
 const TOKEN_PAGE_EVERY = 6;
+const THIRTY_DAYS_MS = 30 * 24 * 3600000;
+const MAX_INTERVAL_MS = 3600000;
 
 export function quoteSet(chain) {
   return chain === "solana" ? SOLANA.quotes : EVM_QUOTES[chain];
@@ -84,15 +89,32 @@ export class Ingest {
     this.onNew = onNew;
     const loop = async () => {
       await this.runOnce().catch((e) => console.error(JSON.stringify({ msg: "ingest failed", error: String(e && e.message) })));
-      this.timer = setTimeout(loop, this.config.ingestIntervalMs);
+      this.timer = setTimeout(loop, this.intervalMs());
       this.timer.unref?.();
     };
     if (this.config.ingestOnStart) loop();
-    else this.timer = setTimeout(loop, this.config.ingestIntervalMs);
+    else this.timer = setTimeout(loop, this.intervalMs());
   }
 
   stop() {
     clearTimeout(this.timer);
+  }
+
+  // Credits one tick spends: every pool page, plus its share of the token page.
+  creditsPerTick() {
+    const p = this.config.pages;
+    return p.solana + p.base + p.robinhood + 1 / TOKEN_PAGE_EVERY;
+  }
+
+  // The configured interval, or the shortest one the budget pays for over 30
+  // days when that is longer (at most an hour). With no budget at all the
+  // ledger refuses the calls, so the configured interval stands.
+  intervalMs() {
+    const base = this.config.ingestIntervalMs;
+    const budget = typeof this.dexpaprika.budget === "function" ? this.dexpaprika.budget() : 0;
+    if (!(budget > 0)) return base;
+    const needed = Math.ceil((this.creditsPerTick() * THIRTY_DAYS_MS) / budget);
+    return Math.min(MAX_INTERVAL_MS, Math.max(base, needed));
   }
 
   async runOnce() {
@@ -250,6 +272,7 @@ export class Ingest {
   status() {
     return {
       interval_seconds: Math.round(this.config.ingestIntervalMs / 1000),
+      effective_interval_seconds: Math.round(this.intervalMs() / 1000),
       last_ok_at: this.stats.last_ok_at,
       last_tick_at: this.stats.last_tick_at,
       ticks: this.stats.ticks,
@@ -259,9 +282,11 @@ export class Ingest {
     };
   }
 
-  // Ready means an ingest completed in the last 10 minutes.
+  // Fresh means an ingest completed within the last 10 minutes, or within two
+  // of its own intervals when the interval has been stretched past that.
   get fresh() {
-    return Boolean(this.stats.last_ok_at) && Date.now() - Date.parse(this.stats.last_ok_at) < 10 * 60000;
+    const window = Math.max(10 * 60000, 2 * this.intervalMs() + 60000);
+    return Boolean(this.stats.last_ok_at) && Date.now() - Date.parse(this.stats.last_ok_at) < window;
   }
 }
 

@@ -22,7 +22,7 @@
     {
       "env": "PUMP_MONTHLY_CREDITS",
       "label": "DexPaprika credit budget (30 days)",
-      "help": "The most credits this node spends in any 30 days. Leave empty for 95,000 with a key or 9,500 without. If several of your nodes share one key, split the key's allowance between them: two nodes on a free key take 47,500 each.",
+      "help": "The most credits this node spends in any 30 days. Leave empty for 95,000 with a key or 9,500 without. A node lowers this by itself when it sees other spending on its key; for an even split from the start, give each node its share: two nodes on a free key take 47,500 each.",
       "type": "number",
       "min": 1000,
       "max": 5000000
@@ -30,7 +30,7 @@
     {
       "env": "PUMP_INGEST_INTERVAL_MS",
       "label": "Ingest interval (milliseconds)",
-      "help": "How often the node reads the newest pools. Each read costs about 4 credits, so 120000 (2 minutes) spends about 90,000 credits in 30 days. Double it when you halve the credit budget.",
+      "help": "The shortest gap between reads of the newest pools. Each read costs about 4 credits, so 120000 (2 minutes) spends about 90,000 credits in 30 days. The node lengthens the gap by itself when its credit budget is smaller than that.",
       "type": "number",
       "min": 60000,
       "max": 3600000,

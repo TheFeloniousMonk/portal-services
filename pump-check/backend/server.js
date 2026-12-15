@@ -4,7 +4,7 @@
 // HTTP contract (every response is a JSON object, including errors; see the
 // Skill's references/design-rules.md):
 //   GET|HEAD /            -> {service, status}        RelayMiner reachability ping
-//   GET  /healthz         -> {status}                 readiness
+//   GET  /healthz         -> {status, ingest_fresh}   readiness: a chain's RPC answers
 //   GET  /v1/version      -> {service, version}       identity probe
 //   GET  /v1/capabilities -> chains, checks, limits, ingest, credits, RPC state
 //   GET  /v1/openapi.json -> the OpenAPI document
@@ -134,7 +134,17 @@ export function createServer(app) {
 
   const chainUp = (c) => rpc[c].healthy;
   const anyChainUp = () => CHAINS.some(chainUp);
-  const ready = () => ingest.fresh && anyChainUp();
+  // Ready means a check can be answered live: at least one chain's RPC answers.
+  // A stale ingest ages the newest-tokens list, not the service, so it is
+  // reported beside the status instead of failing it.
+  const ready = () => anyChainUp();
+  const healthBody = (status) => ({
+    status,
+    service: config.service,
+    ingest_fresh: ingest.fresh,
+    ingest_last_ok_at: ingest.stats.last_ok_at,
+    chains: Object.fromEntries(CHAINS.map((c) => [c, chainUp(c)])),
+  });
 
   async function handleCheck(res, body) {
     const tokens = body.tokens;
@@ -241,10 +251,10 @@ export function createServer(app) {
       }
       if (path === "/healthz" && method === "GET") {
         if (!ready()) {
-          sendJson(res, 503, { status: "warming", service: config.service, ingest_fresh: ingest.fresh, chains: Object.fromEntries(CHAINS.map((c) => [c, chainUp(c)])) });
+          sendJson(res, 503, healthBody("warming"));
           return;
         }
-        sendJson(res, 200, { status: "ok", service: config.service, chains: Object.fromEntries(CHAINS.map((c) => [c, chainUp(c)])) });
+        sendJson(res, 200, healthBody("ok"));
         return;
       }
       if (path === "/v1/version" && method === "GET") {

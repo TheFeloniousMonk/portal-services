@@ -12,9 +12,10 @@ const session = loadSession();
 const misses = [];
 let server;
 let base;
+let app;
 
 before(async () => {
-  const app = build({ store: new Store(":memory:"), fetchImpl: replayFetch(session, { misses }), dexpaprikaOptions: { spacingMs: 0 } });
+  app = build({ store: new Store(":memory:"), fetchImpl: replayFetch(session, { misses }), dexpaprikaOptions: { spacingMs: 0 } });
   // Tests start past warm-up: ingest is not what they exercise.
   app.ingest.stats.last_ok_at = new Date().toISOString();
   server = createServer(app);
@@ -164,12 +165,53 @@ test("recent answers from the store, filtered", async () => {
   assert.equal((await post("/v1/recent", { chain: "tron" })).status, 400);
 });
 
+test("readiness follows the chains, and reports a stale ingest without failing", async () => {
+  const fresh = await get("/healthz");
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.json.status, "ok");
+  assert.equal(fresh.json.ingest_fresh, true);
+  assert.ok(Object.values(fresh.json.chains).some(Boolean));
+  // Ingest last completed three days ago (an exhausted upstream allowance): live
+  // checks still answer, so the service is still ready.
+  const was = app.ingest.stats.last_ok_at;
+  app.ingest.stats.last_ok_at = new Date(Date.now() - 3 * 24 * 3600000).toISOString();
+  try {
+    const stale = await get("/healthz");
+    assert.equal(stale.status, 200);
+    assert.equal(stale.json.status, "ok");
+    assert.equal(stale.json.ingest_fresh, false);
+    assert.equal(stale.json.ingest_last_ok_at, app.ingest.stats.last_ok_at);
+  } finally {
+    app.ingest.stats.last_ok_at = was;
+  }
+});
+
+test("not ready while no chain's RPC has answered", async () => {
+  const cold = build({ store: new Store(":memory:"), fetchImpl: async () => { throw new TypeError("down"); }, dexpaprikaOptions: { spacingMs: 0 } });
+  cold.ingest.stats.last_ok_at = new Date().toISOString(); // a fresh ingest alone is not enough
+  const s = createServer(cold);
+  await new Promise((r) => s.listen(0, "127.0.0.1", r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${s.address().port}/healthz`);
+    const j = await res.json();
+    assert.equal(res.status, 503);
+    assert.equal(j.status, "warming");
+    assert.equal(j.ingest_fresh, true);
+  } finally {
+    s.close();
+  }
+});
+
 test("identity, capabilities, openapi, ping", async () => {
   const v = await get("/v1/version");
   assert.equal(v.json.service, "pump-check");
   const c = await get("/v1/capabilities");
   assert.deepEqual(c.json.chains, ["solana", "base", "robinhood"]);
   assert.ok(c.json.rpc.base.endpoints[0].host.includes("pocket"));
+  // Keyless here (9,500 credits), so the interval is the one that budget pays for.
+  assert.ok(c.json.ingest.effective_interval_seconds >= c.json.ingest.interval_seconds);
+  assert.equal(c.json.dexpaprika.credits_budget_30d, c.json.dexpaprika.credits_limit_30d);
+  assert.equal(c.json.dexpaprika.key, null);
   const o = await get("/v1/openapi.json");
   assert.equal(o.json.openapi, "3.1.0");
   assert.equal((await get("/")).json.status, "ok");
