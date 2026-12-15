@@ -12,7 +12,7 @@ import { Store } from "../store.js";
 import { DexPaprika, NOTE } from "../dexpaprika.js";
 import { buildVerdict } from "../verdict.js";
 import { escapeGatewayPhrases } from "../server.js";
-import { memeSides } from "../ingest.js";
+import { memeSides, Ingest } from "../ingest.js";
 
 // ---- ABI ----
 
@@ -213,6 +213,87 @@ test("spending stops at the ceiling and the fallback cap", async () => {
   await dp.get("/x");
   assert.equal((await dp.get("/x")).note, NOTE.BUDGET_EXHAUSTED);
   assert.equal(calls, 3);
+});
+
+// One answer carrying the key's own count, as api.dexpaprika.com sends it.
+const keyAnswer = (limit, remaining, status = 200) => async () =>
+  new Response("{}", { status, headers: { "content-type": "application/json", "x-credits-limit": String(limit), "x-credits-remaining": String(remaining) } });
+
+test("spending by another node on the same key comes out of this node's budget", async () => {
+  const store = new Store(":memory:");
+  // The key reports 60,000 of 100,000 used; this ledger made 10,001 of them.
+  store.spendCredits(10000);
+  const dp = new DexPaprika(store, { fetchImpl: keyAnswer(100000, 40000), spacingMs: 0, monthlyCredits: 95000, apiKey: "k" });
+  assert.equal(dp.budget(), 95000); // nothing known yet
+  await dp.get("/x");
+  const others = 60000 - 10001;
+  assert.equal(dp.budget(), 95000 - others);
+  assert.equal(dp.remaining, 95000 - others - 10001);
+  const s = dp.status();
+  assert.equal(s.key.other_spend_30d, others);
+  assert.equal(s.key.shared, true);
+  assert.equal(s.credits_limit_30d, 95000);
+  assert.equal(s.credits_budget_30d, 95000 - others);
+});
+
+test("a key nobody else spends on keeps the configured budget", async () => {
+  const store = new Store(":memory:");
+  store.spendCredits(500);
+  // 501 used upstream after this call: all of it is this ledger's.
+  const dp = new DexPaprika(store, { fetchImpl: keyAnswer(100000, 99499), spacingMs: 0, monthlyCredits: 95000, apiKey: "k" });
+  await dp.get("/x");
+  assert.equal(dp.budget(), 95000);
+  assert.equal(dp.status().key.shared, false);
+  // a configured ceiling below the key's allowance still wins
+  const low = new DexPaprika(new Store(":memory:"), { fetchImpl: keyAnswer(100000, 99999), spacingMs: 0, monthlyCredits: 47500, apiKey: "k" });
+  await low.get("/x");
+  assert.equal(low.budget(), 47500);
+});
+
+test("an emptied shared key stops spending, and the count is not believed forever", async () => {
+  const store = new Store(":memory:");
+  store.spendCredits(50000);
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    return keyAnswer(100000, 0, 402)();
+  };
+  const dp = new DexPaprika(store, { fetchImpl, spacingMs: 0, monthlyCredits: 95000, apiKey: "k" });
+  assert.equal((await dp.get("/x")).note, NOTE.QUOTA_EXHAUSTED);
+  assert.equal(dp.budget(), 95000 - (100000 - 50001));
+  assert.equal(dp.remaining, 0);
+  dp.pausedUntil = 0; // the 402 pause over
+  assert.equal((await dp.get("/x")).note, NOTE.BUDGET_EXHAUSTED);
+  assert.equal(calls, 1);
+  // Six hours on with no answer, the old count lapses, so one call can learn the new one.
+  const later = Date.now() + 6 * 3600000 + 1;
+  assert.equal(dp.upstreamNow(later), null);
+  assert.equal(dp.budget(later), 95000);
+});
+
+test("an answer without the key's count leaves the last reading in place", async () => {
+  const store = new Store(":memory:");
+  const answers = [keyAnswer(100000, 30000), async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })];
+  const dp = new DexPaprika(store, { fetchImpl: () => answers.shift()(), spacingMs: 0, monthlyCredits: 95000, apiKey: "k" });
+  await dp.get("/x");
+  const before = dp.budget();
+  await dp.get("/x");
+  assert.equal(dp.budget(), before);
+  assert.equal(dp.status().key.credits_remaining_30d, 30000);
+});
+
+test("the ingest interval stretches to what the budget pays for", () => {
+  const cfg = { ingestIntervalMs: 120000, pages: { solana: 2, base: 1, robinhood: 1 }, ingestOnStart: false };
+  const at = (budget) => new Ingest({ store: new Store(":memory:"), dexpaprika: { budget: () => budget }, evm: {}, config: cfg }).intervalMs();
+  assert.equal(at(95000), 120000); // the defaults fit a whole free key
+  // half the budget: 25/6 credits a tick over 30 days needs about 227 s
+  assert.equal(at(47500), Math.ceil(((25 / 6) * 30 * 24 * 3600000) / 47500));
+  assert.ok(at(47500) > 220000 && at(47500) < 240000);
+  assert.equal(at(100), 3600000); // never slower than hourly
+  assert.equal(at(0), 120000); // nothing to spend: the ledger refuses the calls
+  // an operator's longer interval is kept
+  const slow = new Ingest({ store: new Store(":memory:"), dexpaprika: { budget: () => 95000 }, evm: {}, config: { ...cfg, ingestIntervalMs: 600000 } });
+  assert.equal(slow.intervalMs(), 600000);
 });
 
 // ---- Blockscout ----

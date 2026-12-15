@@ -16,7 +16,7 @@ Every response, errors included, is a JSON object. Inputs are a JSON body.
 | POST | `/v1/recent` | The newest checked tokens on a chain, from the store, filterable by verdict and liquidity |
 | GET | `/v1/capabilities` | Chains, checks, thresholds, limits, and the live state of ingest, credits and RPC endpoints |
 | GET | `/v1/version` | Identity |
-| GET | `/healthz` | Readiness: an ingest completed in the last 10 minutes and at least one chain's RPC answers |
+| GET | `/healthz` | Readiness: at least one chain's RPC answers, which is what a live check needs. `ingest_fresh` and `ingest_last_ok_at` in the body say whether the newest-tokens list is current; a stale ingest does not fail readiness (1.1.3) |
 | GET | `/v1/openapi.json` | The OpenAPI document |
 
 ```json
@@ -132,7 +132,7 @@ Every supplier brings **two free keys of its own**. No key ships in this reposit
 
 Blockscout is used only for Robinhood Chain holders. Its free plan has not covered Base since 2026-10-01, which is why Base holders come from PumpCheck's own index, and deployers come from chain data on both chains. `/v1/capabilities` shows the index (`holder_index`: cursor, tokens live and backfilling) and Blockscout's daily credits.
 
-**One key on more than one node.** A DexPaprika allowance belongs to the key, and each node budgets as if the key were its own (about 90,000 credits per 30 days at the defaults). If two of your nodes share a key, give each half: `PUMP_MONTHLY_CREDITS=47500` and `PUMP_INGEST_INTERVAL_MS=240000`. Both are in the settings form.
+**One key on more than one node.** A DexPaprika allowance belongs to the key. From 1.1.3 a node reads the key's own count off every answer, takes spending it did not make out of its own budget, and stretches its ingest interval to what that budget pays for over 30 days (never slower than hourly). `/v1/capabilities` shows it: `dexpaprika.key` (the key's count, `other_spend_30d`, `shared`), `dexpaprika.credits_budget_30d` and `ingest.effective_interval_seconds`. That stops two nodes emptying one key, but the split it settles on is not planned: for an even split from the first day, give each node its share, for two nodes on a free key `PUMP_MONTHLY_CREDITS=47500` (the interval follows; `PUMP_INGEST_INTERVAL_MS` is the shortest it will use). Both are in the settings form.
 
 **With the Pocket Service Manager:** Services, Service settings for `pump-check` shows a form for both keys, the plan, and the credit budget and ingest interval (secrets appear only as set or not set) and offers Restart now. **Without it:** on the server, `install -m 600 /dev/null /opt/pocket/services/pump-check/settings.env`, add one `NAME='value'` line per key, and recreate the container (`docker compose -p pump-check up -d --no-build --force-recreate` in `deploy/`).
 

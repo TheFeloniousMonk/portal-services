@@ -15,8 +15,8 @@ VOLUME ["/data"]
 # 8080 serves relays; 8090 is the peer API, reached only through the /pump-check-peer route.
 EXPOSE 8080 8090
 USER node
-# Ready once an ingest has completed in the last 10 minutes and at least one
-# chain's RPC answers. The first ingest takes about 10 seconds.
+# Ready once at least one chain's RPC answers, which is what a live check needs.
+# A stale ingest is reported in the body (ingest_fresh) and does not fail this.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
 CMD ["node", "server.js"]
